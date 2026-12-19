@@ -1,0 +1,11 @@
+{
+  "name": "hermitd-fitness",
+  "private": true,
+  "scripts": {
+    "test": "bash tests/run-all.sh"
+  },
+  "devDependencies": {
+    "bun-types": "1.5.0",
+    "typescript": "5.8.3"
+  }
+}

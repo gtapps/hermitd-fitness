@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project=$(dirname "$HERMIT_DIR")
+cd "$project"
+root=$(claude plugin list --json | bun -e '
+  const plugins = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  const roots = new Set(plugins.filter(p =>
+    p.enabled === true && p.id?.split("@")[0] === "hermitd-fitness" &&
+    (p.scope === "user" || p.projectPath === process.cwd())
+  ).map(p => p.installPath));
+  if (roots.size !== 1 || ![...roots][0]) {
+    console.error("Expected one enabled hermitd-fitness installation");
+    process.exit(1);
+  }
+  console.log([...roots][0]);
+')
+result=$(bun "$root/scripts/fitness-lab.ts" weekly-patterns --project-root "$project")
+# Matched as a substring rather than parsed: weekly-patterns emits compact
+# JSON.stringify output with `trend` at the top level only (series entries are
+# {file,date,drift}), and this keeps the gate free of a jq dependency that a
+# non-Docker host install has no guarantee of.
+case "$result" in
+  *'"trend":"none"'*|*'"trend":"insufficient_data"'*) echo SKIP ;;
+  *'"trend":"upward"'*) echo WAKE ;;
+  *) echo 'fitness-weekly-patterns-gate: invalid trend' >&2; exit 1 ;;
+esac
